@@ -102,7 +102,7 @@ To prevent the agent from degenerating into a hand-holding intern, **never pause
 | :--- | :--- | :--- |
 | **1. Routine local details & minor ambiguities** | Asking about local variable names, helper splits, non-core error copy, or minor style | Lead rules from Spec + golden exemplars, logs a `Ruling:` in `ledger.md`, and proceeds |
 | **2. Slice-to-slice handoffs** | Reporting progress after every slice and asking "Should I continue to the next task?" | Log completion in `ledger.md` and dispatch the next slice immediately |
-| **3. Gate reds & review rejections within 3 rounds** | Calling for human rescue on the first compile error, failed test, or Checker rejection | Converge internally via the 3-round fix loop (Rounds 1–2 resume Builder; Round 3 escalates) |
+| **3. Gate reds & review rejections within 3 rounds** | Calling for human rescue on the first compile error, failed test, or Checker rejection | Converge internally via the 3-round fix loop (the original implementer handles rounds 1–2, then round 3 escalates) |
 | **4. `Minor` review suggestions** | Asking the human one-by-one whether to apply minor style tweaks | Park in `ledger.md` as `deferred minor` for final whole-branch disposition |
 | **5. Circuit break without plan collapse** | Dumping every 3-round circuit break directly onto the developer | Lead diagnoses with `Tech Advisor` first; if safely resolvable or deferrable, issue a minimal `Ruling:` and proceed (interrupt only if it exposes **Red Line ④** or **Red Line ⑤**) |
 

@@ -38,7 +38,7 @@
 
 | 规范条目 | 主要参考来源 | 标记 | 采纳与裁剪说明 |
 | :--- | :--- | :---: | :--- |
-| **Lead（S/M 亲写，L 只协调）** | **Anthropic** Orchestrator-Worker 模式 + **obra/superpowers**（L 级主控不写代码以防污染上下文与绕过审查） | ✅ / 🔧 | 平衡日常效率与复杂项目洁净度：S/M 级减少跳数，L 级严格隔离 |
+| **Lead（S 级亲写、M 级默认委派、L 级只协调）** | **Anthropic** Orchestrator-Worker 模式 + **obra/superpowers**（L 级主控不写代码以防污染上下文与绕过审查） | ✅ / 🔧 | M 级默认派 Builder 是本项目的额度取舍：将实现和自测交给按量付费的执行角色，为设计与独立验收留出订阅额度 |
 | **Scout（严格只读、带证据防假阴性）** | **Anthropic**《Effective context engineering》（只读探索与压缩回传）<br>社区模型分层探索实践 | ✅ / 🔧 | 复审补充“假阴性比误报更危险”，强制要求 `path:line` 片段证据与“未找到/不确定”显式标注 |
 | **Builder（内层验证循环 + 4 种汇报状态）** | **obra/superpowers** `SKILL.md`（`DONE` / `DONE_WITH_CONCERNS` / `NEEDS_CONTEXT` / `BLOCKED` 四态契约与简短回报）<br>**UIUC Agentless**（修 Bug 先写复现测试） | ✅ / 🔧 | 经复审否决了独立设立 `Verifier` 角色（避免测试-修复高频循环放大 3 跳冷启动），将内层测试收归 Builder |
 | **Checker（双项裁定 + 存疑核验 + 零历史≠零需求）** | **obra/superpowers**（`Spec compliance` + `Code quality` 双项必审、不得缺项、`⚠️ Cannot verify` 项）<br>**Anthropic** Claude Code Review 架构（增加独立核验层过滤误报 + 严重度分级）<br>**Anthropic** 长时应用 Harness（Evaluator 实操运行态应用做行为验证） | ✅ / ⚠️ | 结合三者优点，补齐“原文照抄全局约束”以防精简误砍合法兼容分支 |
