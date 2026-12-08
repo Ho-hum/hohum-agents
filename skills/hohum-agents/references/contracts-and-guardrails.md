@@ -45,6 +45,7 @@ During execution, stop and ask the human **only** when hitting:
 - Write/update tests through **public module interfaces** only; **never mock owned internal modules** (mock only external boundaries: third-party APIs, clock, RNG).
 - Use real DB engines (embedded/container) rather than mock repositories.
 - Add characterization/golden tests before refactoring legacy code.
+- For deterministic bug fixes, verify the same regression test fails for the target defect on `BASE` and passes on `HEAD` (missing test files or environment boot failures do not count); for flaky defects, attach the reproduction trace and remaining uncertainty. Do not rely solely on Builder self-reports for final gate sign-off.
 - **Guardrail protection**: Never edit lint/tsconfig/arch/CI/suppression baselines; suppression counts (`eslint-disable`, `@ts-ignore`, `any`, `# type: ignore`, `noqa`, `skip`) may only decrease.
 - Schema migrations are append-only (never edit applied migrations); breaking changes follow expand/contract.
 

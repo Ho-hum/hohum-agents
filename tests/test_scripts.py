@@ -626,6 +626,97 @@ class TestPackDiff(unittest.TestCase):
             self.assertIn("single_commit_warning", meta_warn)
             self.assertIn("SCOPE WARNING", out_warn.read_text(encoding="utf-8"))
 
+    def test_pack_diff_honest_provenance_and_sensitive_touchpoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            base_sha = _init_repo(repo)
+            (repo / "tests").mkdir()
+            (repo / "tests" / "test_core.py").write_text("assert True\n", encoding="utf-8")
+            _git(repo, "add", "tests/test_core.py")
+            _git(repo, "commit", "-m", "add initial test")
+            slice_base = _git(repo, "rev-parse", "HEAD")
+
+            # Rename a test file out of tests/, plus touch CI, guardrail config, and deps
+            (repo / "tmp").mkdir()
+            _git(repo, "mv", "tests/test_core.py", "tmp/moved_away.py")
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
+            (repo / "eslint.config.mjs").write_text("export default [];\n", encoding="utf-8")
+            (repo / "package.json").write_text('{"name":"demo"}\n', encoding="utf-8")
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "touch sensitive files")
+            head_sha = _git(repo, "rev-parse", "HEAD")
+
+            # 1. Without verify args: must NOT claim "Tested", and must detect all 4 sensitive categories
+            out_unverified = repo / ".agent" / "tasks" / "unverified.diff"
+            res1 = subprocess.run(
+                [
+                    sys.executable,
+                    str(PACK_DIFF_PY),
+                    "--cwd",
+                    str(repo),
+                    "--base",
+                    slice_base,
+                    "--head",
+                    "HEAD",
+                    "--out",
+                    str(out_unverified),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res1.returncode, 0, msg=res1.stderr)
+            meta1 = json.loads(res1.stdout)
+            self.assertFalse(meta1["verification_provided"])
+            self.assertEqual(meta1["verify_source"], "unspecified")
+            cats = {c for item in meta1["sensitive_touchpoints"] for c in item["categories"]}
+            self.assertEqual(cats, {"tests", "ci", "guardrail_config", "dependencies"})
+
+            body1 = out_unverified.read_text(encoding="utf-8")
+            self.assertNotIn("Tested/Reviewed Commit", body1)
+            self.assertIn(f"- Reviewed Commit: `{head_sha}`", body1)
+            self.assertIn("Verification Evidence: NOT PROVIDED", body1)
+            self.assertIn("`tests/test_core.py` -> `tmp/moved_away.py`", body1)
+
+            # 2. With independent verify args + mismatched verify-commit detection
+            out_verified = repo / ".agent" / "tasks" / "verified.diff"
+            res2 = subprocess.run(
+                [
+                    sys.executable,
+                    str(PACK_DIFF_PY),
+                    "--cwd",
+                    str(repo),
+                    "--base",
+                    base_sha,
+                    "--head",
+                    "HEAD",
+                    "--verify-source",
+                    "independent",
+                    "--verify-commit",
+                    slice_base,
+                    "--verify-cmd",
+                    "pytest -q",
+                    "--verify-exit-code",
+                    "0",
+                    "--out",
+                    str(out_verified),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res2.returncode, 0, msg=res2.stderr)
+            meta2 = json.loads(res2.stdout)
+            self.assertTrue(meta2["verification_provided"])
+            self.assertEqual(meta2["verify_source"], "independent")
+            self.assertTrue(meta2["verify_commit_mismatch"])
+            body2 = out_verified.read_text(encoding="utf-8")
+            self.assertIn("- Verification Source: `independent`", body2)
+            self.assertIn("MISMATCH with Reviewed Commit", body2)
+
 
 if __name__ == "__main__":
     unittest.main()
