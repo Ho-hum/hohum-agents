@@ -9,16 +9,7 @@ A model-agnostic **star-topology multi-agent development specification** and **z
 
 [Quick Start](#quick-start) · [How It Works](#how-it-works) · [Roles](#roles) · [Guardrails](#core-guardrails) · [Documentation](#documentation)
 
-```mermaid
-flowchart TD
-    H["Human<br/>Sign-off &amp; Gates"] <--> L["Lead<br/>Orchestrator"]
-    L --> S["Scout<br/>Read-Only"]
-    L --> B["Builder<br/>Bounded Slice"]
-    B --> V["verify:fast<br/>pack_diff"]
-    V --> C["Checker<br/>Cross-Model"]
-    C --> L
-    L -. on-demand .-> A["Advisors<br/>Tech &amp; Design"]
-```
+![hohum-agents star-topology multi-agent workflow](./docs/assets/architecture-en.svg)
 
 All handoffs pass through `.agent/` files and `Lead`; workers never cross-talk, silently bypass gates, or auto-switch models on failure.
 
@@ -111,6 +102,7 @@ hohum-agents/
 ├── README.zh-CN.md                           # Simplified Chinese overview
 ├── AGENTS.md                                 # Repository collaboration contract
 ├── docs/                                     # Model-agnostic architecture specs (bilingual)
+│   ├── assets/                               # Explanatory SVGs + data-driven generator script
 │   ├── en/                                   # architecture, human-in-the-loop, fault-recovery, references
 │   └── zh-CN/                                # Simplified Chinese specification suite
 ├── skills/hohum-agents/                      # Portable orchestration skill

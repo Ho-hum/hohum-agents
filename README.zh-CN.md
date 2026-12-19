@@ -9,16 +9,7 @@
 
 [快速开始](#快速开始) · [工作流机制](#工作流机制) · [角色体系](#角色体系) · [核心护栏](#核心护栏) · [配套文档](#配套文档)
 
-```mermaid
-flowchart TD
-    H["人类<br/>签字与红线"] <--> L["Lead<br/>主控编排"]
-    L --> S["Scout<br/>只读侦察"]
-    L --> B["Builder<br/>切片施工"]
-    B --> V["verify:fast<br/>pack_diff"]
-    V --> C["Checker<br/>独立验收"]
-    C --> L
-    L -. 按需调用 .-> A["顾问角色<br/>Tech / Design"]
-```
+![hohum-agents 星形多 Agent 协同编排架构](./docs/assets/architecture-zh-CN.svg)
 
 所有任务交接均经 `.agent/` 文件与 `Lead` 中转；子角色互不私联，遇到门禁或模型故障绝不静默绕过或自动切换备选模型。
 
@@ -111,6 +102,7 @@ hohum-agents/
 ├── README.zh-CN.md                           # 简体中文总览
 ├── AGENTS.md                                 # 本仓库协作契约
 ├── docs/                                     # 通用、模型无关的完整架构规范（中英双语）
+│   ├── assets/                               # 解释型星形架构 SVG 与数据驱动生成脚本
 │   ├── en/                                   # English specifications
 │   └── zh-CN/                                # 简体中文规范四件套
 ├── skills/hohum-agents/                      # 可移植的多 Agent 调度 Skill
