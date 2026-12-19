@@ -2,6 +2,8 @@
 
 [English](../en/fault-recovery.md) | **简体中文**
 
+使用[本地任务计划](../../skills/hohum-agents/references/workflow.zh-CN.md)时，先执行 `workflow.py status` 和 `workflow.py context <ID>`。人工确认进程已停止、核对改动归属及当前提交，并按下方规则完成必要决策后，再执行 `workflow.py recover <ID> --confirm-stopped`。接管命令不改源码、不切换模型、不自动派工。恢复后只执行当前尚未完成的步骤。
+
 > **配套主规范**：[多 Agent 协同开发架构规范](./architecture.md) · [人类介入与主动询问规范](./human-in-the-loop.md)
 > **适用场景**：任一角色在执行任务中途遭遇**额度耗尽、滚动时间窗口限流（429）、余额归零或进程异常中断**时的标准处置与无损恢复操作指南（Runbook）。
 

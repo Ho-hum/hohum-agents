@@ -297,46 +297,45 @@ def parse_codex_jsonl(raw_stdout: str) -> tuple[str | None, str, dict[str, Any]]
     return d["session_id"], d["reply"], d["usage"]
 
 
+def _receipt_field(reply: str, label: str, allowed: set[str]) -> str | None:
+    """Only accept a single explicit, top-level field outside Markdown examples."""
+    values = []
+    fence = None
+    for line in reply.splitlines():
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if marker:
+            if fence is None:
+                fence = marker[1][0]
+            elif fence == marker[1][0]:
+                fence = None
+            continue
+        if fence or line.startswith(("    ", "\t")):
+            continue
+        line = re.sub(r"^\s*(?:[-+] |\* |\d+[.)]\s+)?", "", line)
+        plain = line.replace("**", "").strip()
+        match = re.fullmatch(rf"(?:{label})\s*[:：]\s*(.*)", plain, re.I)
+        if match:
+            values.append(match[1].strip(" `").upper())
+        elif re.search(rf"(?:{label})\s*[:：]\s*(?:PASS|FAIL)\b", plain, re.I):
+            # A correction, quote or previous verdict makes the receipt ambiguous.
+            return None
+    return values[0] if len(values) == 1 and values[0] in allowed else None
+
+
 def extract_checker_verdict(reply: str) -> str | None:
-    """
-    Extract an explicit PASS or FAIL verdict from a Checker reply.
-    Ignores prompt template echoes like "(PASS / FAIL)".
-    """
-    if not reply or not reply.strip():
+    if not reply:
         return None
-    cleaned_lines: list[str] = []
-    for raw_line in reply.splitlines():
-        # Strip obvious template placeholders such as "PASS / FAIL" or "PASS/FAIL".
-        line = re.sub(r"\bPASS\s*/\s*FAIL\b", "", raw_line, flags=re.IGNORECASE)
-        cleaned_lines.append(line)
-
-    # Pass 1: Explicit verdict-labelled lines (English or Chinese).
-    label_re = re.compile(
-        r"(?:verdict|spec\s+compliance|compliance|结论|裁决|判定|审查结果)"
-        r"[^A-Za-z0-9\r\n]{0,20}"
-        r"(?:\*{0,2}|`{0,1}|\[{0,1})\b(PASS|FAIL)\b",
-        re.IGNORECASE,
+    verdict = _receipt_field(
+        reply, r"verdict|spec\s+compliance(?:\s+verdict)?|结论|裁决|判定|审查结果",
+        {"PASS", "FAIL"},
     )
-    for line in cleaned_lines:
-        m = label_re.search(line)
-        if m:
-            return m.group(1).upper()
+    if verdict == "PASS" and re.search(r"(?im)^[^:\n]{1,60}:\s*(?:\*\*)?NOT ADDRESSED\b", reply):
+        return None
+    return verdict
 
-    # Pass 2: Standalone PASS/FAIL line (e.g. "1. **PASS**" or "FAIL").
-    standalone_re = re.compile(
-        r"^\s*(?:[-*]|\d+[.)])?\s*(?:\*{0,2}|`{0,1}|\[{0,1})\b(PASS|FAIL)\b(?:\*{0,2}|`{0,1}|\]{0,1})\s*[:：\-—.]?\s*$",
-        re.IGNORECASE,
-    )
-    for line in cleaned_lines:
-        m = standalone_re.match(line)
-        if m:
-            return m.group(1).upper()
 
-    # Pass 3: Unambiguous single-token verdict anywhere in cleaned text.
-    found = {m.group(1).upper() for m in re.finditer(r"\b(PASS|FAIL)\b", "\n".join(cleaned_lines))}
-    if len(found) == 1:
-        return next(iter(found))
-    return None
+def extract_builder_status(reply: str) -> str | None:
+    return _receipt_field(reply, r"status|状态", {"DONE", "DONE_WITH_CONCERNS", "NEEDS_CONTEXT", "BLOCKED"})
 
 
 def detect_infra_failure(*texts: str | None) -> bool:
@@ -369,7 +368,7 @@ def build_codex_cmd(
     tier = spec.get("service_tier", "default")
     effort = spec.get("effort", "high")
     readonly = bool(spec.get("readonly", False))
-    sandbox_mode = str(spec.get("sandbox") or ("read-only" if readonly else "workspace-write"))
+    sandbox_mode = "read-only" if readonly else str(spec.get("sandbox") or "workspace-write")
 
     base_overrides = [
         "-c", f'model_provider="{provider}"',
@@ -955,6 +954,7 @@ def main() -> int:
         help="With --probe-sandboxes: comma-separated role names to probe (default: primary write & review roles)",
     )
     parser.add_argument("--role", help="Target role name from roles config")
+    parser.add_argument("--task", help="Bind a Builder or Checker run to .agent/workflow.json")
     parser.add_argument("--cwd", default=".", help="Workspace root directory")
     parser.add_argument("--prompt", help="Task prompt text")
     parser.add_argument("--prompt-file", help="Path to file containing task prompt")
@@ -976,17 +976,42 @@ def main() -> int:
     if not args.role or args.role not in roles:
         parser.error(f"--role must be one of: {', '.join(sorted(roles.keys()))}")
 
+    if args.task:
+        from workflow import Workflow, exclusive
+        root = Path(args.cwd).resolve()
+        try:
+            with exclusive(root):
+                return dispatch(args, roles[args.role], Workflow(root))
+        except (ValueError, KeyError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+            print(json.dumps({"ok": False, "task": args.task, "error": str(exc)}))
+            return 2
+    return dispatch(args, roles[args.role])
+
+
+def dispatch(args, spec, workflow=None):
     prompt_text = args.prompt or ""
     if args.prompt_file:
         prompt_text = Path(args.prompt_file).read_text(encoding="utf-8")
-    if not prompt_text.strip():
-        parser.error("Provide --prompt or --prompt-file")
+    if not prompt_text.strip() and not workflow:
+        raise SystemExit("Provide --prompt or --prompt-file")
 
-    spec = roles[args.role]
     cwd = Path(args.cwd).resolve()
     timeout = args.timeout or int(spec.get("timeout", 300))
     readonly = bool(spec.get("readonly", False))
-    require_verdict = bool(spec.get("require_verdict", args.role in CHECKER_ROLES))
+    checker = args.role in CHECKER_ROLES
+    require_verdict = checker or bool(spec.get("require_verdict"))
+    if checker and not readonly:
+        print(json.dumps({"ok": False, "error": "Checker requires a read-only configuration"}))
+        return 2
+    if workflow:
+        if not checker and (readonly or args.role not in ("builder", "builder-mech", "builder-escalation")):
+            raise ValueError("--task is for Builder or Checker runs")
+        if checker and args.session_id:
+            raise ValueError("Start each independent review in a fresh session")
+        if args.output_file and not Path(args.output_file).resolve().is_relative_to(workflow.plan.agent / "logs"):
+            raise ValueError("For tracked runs keep --output-file under .agent/logs/")
+        if not (workflow.plan.agent / "logs").resolve().is_relative_to(workflow.plan.agent):
+            raise ValueError("Keep tracked logs under .agent/")
 
     logs_dir = (cwd / ".agent" / "logs").resolve()
     logs_dir.mkdir(parents=True, exist_ok=True)
@@ -997,10 +1022,6 @@ def main() -> int:
     last_msg_file = logs_dir / f"{args.role}-{run_id}.last.md"
 
     guard = spec.get("system_guard", "").strip()
-    full_prompt = f"{guard}\n\n---\n\n{prompt_text}" if guard else prompt_text
-
-    before_fp = git_tree_fingerprint(cwd) if readonly else None
-    pre_existing_dirty = list_dirty_files(cwd) if not readonly else None
 
     runner = spec["runner"]
     env = os.environ.copy()
@@ -1033,6 +1054,27 @@ def main() -> int:
         print(json.dumps({"ok": False, "run_id": run_id, "error": f"Unsupported runner: {runner}"}, ensure_ascii=False))
         return 2
 
+    if workflow:
+        context = workflow.begin(args.task, args.role, run_id)
+        prompt_text += "\nTask context (read referenced files as needed):\n" + context
+        if checker:
+            prompt_text += (
+                "\nRead verification.packet and runtime evidence. Fail for unmet acceptance, "
+                "unresolved Important/Critical findings or missing essential evidence. "
+                "When verification.fix_range exists, inspect that Git diff and prior_findings, "
+                "resolve each finding by ID and check impacted callers listed under watch."
+            )
+            if args.task == "final":
+                prompt_text += "\nTrace every flow. Include a 'Coverage Scope:' section with inspected and indirect coverage."
+        else:
+            prompt_text += "\nOnly edit owned source paths. Commit the slice before reporting DONE."
+    if require_verdict:
+        prompt_text += "\nEnd with exactly one standalone line 'Verdict: PASS' or 'Verdict: FAIL', including re-reviews."
+    elif workflow:
+        prompt_text += "\nInclude exactly one STATUS: line with DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED."
+    full_prompt = f"{guard}\n\n---\n\n{prompt_text}" if guard else prompt_text
+    before_fp = git_tree_fingerprint(cwd) if readonly else None
+    pre_existing_dirty = list_dirty_files(cwd) if not readonly else None
     rc, timed_out = _run_process_to_files(cmd, full_prompt, cwd, env, raw_log, err_log, timeout)
     raw_stdout = raw_log.read_text(encoding="utf-8", errors="replace") if raw_log.exists() else ""
     raw_stderr = err_log.read_text(encoding="utf-8", errors="replace") if err_log.exists() else ""
@@ -1074,6 +1116,7 @@ def main() -> int:
             readonly_audit = "clean"
 
     checker_verdict: str | None = extract_checker_verdict(reply) if require_verdict else None
+    builder_status = extract_builder_status(reply) if not readonly else None
 
     errors: list[str] = []
     if timed_out:
@@ -1089,7 +1132,17 @@ def main() -> int:
     if not timed_out and not reply.strip() and not terminal_error:
         errors.append("runner produced empty reply")
     if not errors and require_verdict and checker_verdict is None:
-        errors.append("checker reply missing explicit PASS/FAIL verdict")
+        errors.append("checker reply missing explicit PASS/FAIL verdict or conflicting verdicts")
+    if workflow and not errors and not readonly and not builder_status:
+        errors.append("missing or conflicting Builder STATUS")
+    if workflow and not errors and checker and readonly_audit != "clean":
+        errors.append("independent review requires a verified read-only audit")
+    if workflow and not errors and not saw_terminal_success:
+        errors.append("tracked run requires a terminal completion event")
+    if workflow and args.task == "final" and checker_verdict == "PASS":
+        coverage = re.search(r"(?im)^\s*(?:#+\s*)?Coverage Scope\b[:：\s]*([^:：\s].*)", reply.replace("**", ""))
+        if not coverage or extract_checker_verdict(coverage[1]) is not None:
+            errors.append("missing whole-branch Coverage Scope")
 
     infra_failure = timed_out or detect_infra_failure(raw_stderr, terminal_error)
     ok = len(errors) == 0
@@ -1121,11 +1174,16 @@ def main() -> int:
         summary["checker_verdict"] = checker_verdict
     if pre_existing_dirty is not None:
         summary["pre_existing_dirty"] = pre_existing_dirty
+    if not readonly:
+        summary["builder_status"] = builder_status
+    if workflow:
+        summary["task"] = args.task
+        workflow.finish(args.task, summary)
 
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if timed_out:
         return 124
-    return 0 if ok else (rc if rc != 0 else 1)
+    return 0 if summary["ok"] else (rc if rc != 0 else 1)
 
 
 if __name__ == "__main__":

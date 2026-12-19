@@ -2,6 +2,8 @@
 
 **English** | [简体中文](../zh-CN/architecture.md)
 
+The [local workflow guide](../../skills/hohum-agents/references/workflow.md) describes executable checks for M/L ownership, affected callers and acceptance. Derive progress from fixed revisions, current inputs, evidence files and independent review receipts. Keep human decisions and their rationale in the ledger.
+
 > **Scope:** A star-topology multi-agent engineering specification for medium-to-large, long-lived software repositories.
 > **Core Goal:** Achieve a sustainable balance across **design quality, implementation quality, token cost, and long-term maintainability**, decoupled from specific LLM models and host tool ecosystems.
 > **Inclusion Principle:** The main specification retains only **Day-1, zero/ultra-low-maintenance, irreversibility-preventing** rules. Ongoing toolchains, phased guardrails, and concrete bridge protocols live in the Appendices and are adopted only when explicit trigger signals appear.

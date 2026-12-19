@@ -71,7 +71,16 @@ cp skills/hohum-agents/scripts/roles.example.json skills/hohum-agents/scripts/ro
 python skills/hohum-agents/scripts/delegate.py --smoke-test
 ```
 
-### 3. 运行本仓库单元测试（无需外部模型）
+### 3. 让脚本跟进任务进度和交付
+
+M/L 任务可在目标仓库的 `.agent/workflow.json` 声明文件归属、前置任务、关联调用方和验收条件。参见[中文操作指南](skills/hohum-agents/references/workflow.zh-CN.md)。原有独立调用仍可用。
+
+- `workflow.py status` 根据 Git、已完成的审查和任务描述重建进度，给出下一步。接管会话时只读当前任务的 `context`。
+- `delegate.py --task <ID>` 派发前检查已有改动，结束后检查新增提交、暂存区和未提交改动。脚本不会自动撤销文件。
+- `workflow.py verify` 运行明确指定的检查并生成审查包。`gate` 单独判定能否交付，退出码 0 才表示通过。L 级还需全分支终审。
+- 升级时同步复制整个 Skill 目录。自定义角色也要使用单独一行的 `Verdict: PASS` 或 `Verdict: FAIL`，Builder 使用 `STATUS: DONE` 等四态回执。
+
+### 4. 运行本仓库单元测试（无需外部模型）
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v

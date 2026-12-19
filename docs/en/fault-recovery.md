@@ -2,6 +2,8 @@
 
 **English** | [简体中文](../zh-CN/fault-recovery.md)
 
+For a [tracked feature](../../skills/hohum-agents/references/workflow.md), start with `workflow.py status` and `workflow.py context <ID>`. Verify process termination, ownership, the current commit and any required human decision before running `workflow.py recover <ID> --confirm-stopped`. Recovery leaves source files and model routing intact. Resume only the next outstanding step.
+
 > **Parent Specifications:** [Multi-Agent Development Architecture Specification](./architecture.md) · [Human-in-the-Loop & Clarification Specification](./human-in-the-loop.md)
 > **Scope:** Standard operating procedures (Runbook) for lossless recovery whenever any role encounters **quota exhaustion, rolling rate limits (429), empty credit balances, or abrupt process interruption** mid-task.
 

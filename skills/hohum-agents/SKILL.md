@@ -26,6 +26,12 @@ Read [contracts-and-guardrails.md](./references/contracts-and-guardrails.md) bef
 
 Default M implementation to `builder` to preserve limited subscription capacity for design and independent review. Batch mechanical edits on `builder-mech`. If Lead resolves the key decision and only a few obvious lines remain, Lead may edit and fix them directly when that costs less Lead effort than a handoff. Run `verify:fast` and keep the independent Checker review in either case.
 
+### Tracked M/L work
+
+For delegated implementation in a Git checkout, use [the local workflow](./references/workflow.md). Lead records the approved scope in `.agent/workflow.json` before coding. Use `workflow.py status` on handoff and `context TASK` for the selected task. Pass `--task TASK` to Builder and Checker. Use `adopt` for approved direct commits. Run `verify TASK -- <approved argv>` before Checker. It captures evidence and packs the diff. L also needs `verify final` and a fresh `--task final` Checker. Require `gate` exit 0 for tracked delivery, then review `closeout` before archiving. Never treat a bridge or packaging exit code as approval.
+
+Use standalone commands for S work, read-only exploration, design checks and existing untracked sessions. If the host cannot use the bridge, apply equivalent checks manually and disclose the scope. Do not silently leave tracked mode after a failure.
+
 ---
 
 ## 2. Role Delegation & Hardened Scripts

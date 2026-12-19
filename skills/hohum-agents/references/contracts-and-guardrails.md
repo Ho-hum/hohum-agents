@@ -63,6 +63,8 @@ Do NOT expand scoped re-reviews with this checklist. Default severity is `Minor`
 - **Recurring defect (2nd+ time in repo)?** Explicitly propose promoting it to a mechanical lint/arch rule.
 
 ### Whole-Branch Final Review Contract
+- With a [tracked plan](./workflow.md), use the automatically packed verification packet. The `final` task runs against the fixed branch base. Recorded status is derived from the actual candidate, task inputs, dependency reviews and evidence. A stale packet cannot authorize delivery.
+- Every Checker reply ends with one standalone `Verdict: PASS` or `Verdict: FAIL`, including scoped reviews. Report findings by stable ID. If a verdict is missing or ambiguous, request a corrected review after reconciliation. This is a communication failure and consumes no Builder fix round.
 - Always generate the final review packet with `pack_diff.py --whole-branch --base <BRANCH_BASE> --head HEAD --dataflow "<flow>"` (never label a last-slice diff as whole-branch evidence).
 - Checker must spot-check cross-slice contracts along the listed end-to-end dataflows in live repo files and explicitly report **Coverage Scope** (directly inspected vs. relied on via prior slice reviews/tests).
 - Record every sign-off/closeout in `ledger.md` with fixed `base..head` SHAs (never floating `..HEAD`), the verification log path, Checker's directly inspected scope, and any uncovered range; whenever the delivered SHA moves, re-verify and re-review strictly scoped to the impact surface (while preserving L-level whole-branch final review).

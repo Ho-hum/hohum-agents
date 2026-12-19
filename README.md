@@ -71,7 +71,16 @@ If your runner binaries are not on global `PATH`, point to them via environment 
 python skills/hohum-agents/scripts/delegate.py --smoke-test
 ```
 
-### 3. Run Repository Unit Tests (No External Models Required)
+### 3. Track work and check delivery
+
+For M/L features, declare ownership, dependencies, impacted callers and acceptance in the target repository's `.agent/workflow.json`. See the [workflow guide](skills/hohum-agents/references/workflow.md) or [中文指南](skills/hohum-agents/references/workflow.zh-CN.md). Existing standalone calls remain available.
+
+- Use `workflow.py status` on handoff and `context TASK` for a short task summary.
+- Pass `--task ID` to `delegate.py` for preflight and post-run ownership checks. No automatic rollback.
+- `workflow.py verify` runs the specified check and packs its evidence. `gate` exits 0 only for an accepted delivery. L features require a whole-branch final review.
+- Upgrade the entire Skill directory. Local role overrides should return one standalone `Verdict: PASS` or `Verdict: FAIL` for Checker and a single `STATUS: DONE` or other documented status for Builder.
+
+### 4. Run Repository Unit Tests (No External Models Required)
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v

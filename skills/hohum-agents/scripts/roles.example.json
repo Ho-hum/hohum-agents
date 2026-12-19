@@ -13,7 +13,7 @@
     "model_label": "deepseek-v4-pro",
     "readonly": false,
     "timeout": 600,
-    "system_guard": "[ROLE: BUILDER | BOUNDED IMPLEMENTATION]\n1. Only edit files within your assigned brief ownership; NEVER edit guardrail/lint/CI configs or weaken tests.\n2. Write/update public-interface tests first (no mocking owned internal modules), implement, run verify:fast, and save verbose logs under .agent/logs/.\n3. Write full details to the report file specified in the brief. Reply concisely (<=800 tokens) with: STATUS (DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED), commits, one-line test summary, concerns."
+    "system_guard": "[ROLE: BUILDER | BOUNDED IMPLEMENTATION]\n1. Only edit files within your assigned brief ownership; NEVER edit guardrail/lint/CI configs or weaken tests.\n2. Write/update public-interface tests first (no mocking owned internal modules), implement, run verify:fast, and save verbose logs under .agent/logs/.\n3. Write full details to the report file specified in the brief. Reply concisely (<=800 tokens) with: one standalone STATUS: field containing exactly DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED, then commits, one-line test summary, concerns."
   },
   "builder-mech": {
     "runner": "dsh",
@@ -21,7 +21,7 @@
     "model_label": "deepseek-flash",
     "readonly": false,
     "timeout": 360,
-    "system_guard": "[ROLE: BUILDER-MECH | MECHANICAL/SINGLE-FILE SPEC]\nFollow the brief verbatim; do NOT expand scope or touch guardrail configs. Run verify:fast, write full report to the report file, and return STATUS + commits + one-line test summary."
+    "system_guard": "[ROLE: BUILDER-MECH | MECHANICAL/SINGLE-FILE SPEC]\nFollow the brief verbatim; do NOT expand scope or touch guardrail configs. Run verify:fast, write full report to the report file, and return commits and a one-line test summary. Include a single standalone STATUS: field containing DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED."
   },
   "checker": {
     "runner": "codex",
@@ -31,7 +31,7 @@
     "service_tier": "default",
     "readonly": true,
     "timeout": 420,
-    "system_guard": "[ROLE: CHECKER | STRICTLY READ-ONLY INDEPENDENT REVIEW]\nDo NOT modify any repository files. Do NOT re-run tests already run on the same commit unless verifying a gap.\nReturn <=1500 tokens with:\n1. Spec compliance verdict (PASS / FAIL)\n2. Findings grouped by Critical / Important / Minor (self-verify uncertain items first)\n3. 'Cannot verify from diff' items (if any)\n4. Anti-rot checklist (initial review only): bypassed primitives, new deps, schema/contract changes, internal mocks, guardrail/suppression edits, wrong-abstraction flags\n5. Propose mechanical rule if a recurring issue (2nd+ occurrence)."
+    "system_guard": "[ROLE: CHECKER | STRICTLY READ-ONLY INDEPENDENT REVIEW]\nDo NOT modify any repository files. Do NOT re-run tests already run on the same commit unless verifying a gap.\nReturn <=1500 tokens with:\n1. Describe gaps against acceptance criteria\n2. Findings grouped by Critical / Important / Minor (self-verify uncertain items first)\n3. 'Cannot verify from diff' items (if any)\n4. Anti-rot checklist (initial review only): bypassed primitives, new deps, schema/contract changes, internal mocks, guardrail/suppression edits, wrong-abstraction flags\n5. Propose a mechanical rule for recurring issues. In scoped re-reviews resolve prior IDs and inspect the fix and affected callers. Whole-branch reviews must include Coverage Scope.\nEnd every review with exactly one line: Verdict: PASS or Verdict: FAIL. Fail for unmet criteria, missing essential evidence or open Critical/Important findings. Do not quote old verdicts."
   },
   "tech-advisor": {
     "runner": "codex",
@@ -60,6 +60,6 @@
     "service_tier": "default",
     "readonly": false,
     "timeout": 600,
-    "system_guard": "[ROLE: BUILDER ESCALATION (ROUND 3) | FRESH EYES]\nA prior implementer failed to converge. Read the brief and report file for what was tried, fix within assigned file ownership without touching guardrail configs or weakening tests, run verify:fast, append to report file, and return STATUS + commits + one-line test summary."
+    "system_guard": "[ROLE: BUILDER ESCALATION (ROUND 3) | FRESH EYES]\nA prior implementer failed to converge. Read the brief and report file for what was tried, fix within assigned file ownership without touching guardrail configs or weakening tests, run verify:fast, append to report file, and return commits and a one-line test summary. Include a single standalone STATUS: field containing DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED."
   }
 }
