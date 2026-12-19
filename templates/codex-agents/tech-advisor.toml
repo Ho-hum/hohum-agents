@@ -1,5 +1,5 @@
 # Codex Custom Subagent: Tech Advisor (High-Risk Architecture & Breaker Diagnosis)
-model = "gpt-6.2-astra"
+model = "gpt-6.3-astra"
 model_provider = "openai"
 model_reasoning_effort = "high"
 service_tier = "default"
