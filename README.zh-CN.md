@@ -11,13 +11,13 @@
 
 ```mermaid
 flowchart TD
-    H["人类（关键签字与红线拍板）"] <--> L["Lead（主控编排）"]
-    L --> S["Scout（只读代码侦察）"]
-    L --> B["Builder（限定边界施工）"]
-    B --> V["verify:fast / pack_diff"]
-    V --> C["Checker（跨模型独立验收）"]
+    H["人类<br/>签字与红线"] <--> L["Lead<br/>主控编排"]
+    L --> S["Scout<br/>只读侦察"]
+    L --> B["Builder<br/>切片施工"]
+    B --> V["verify:fast<br/>pack_diff"]
+    V --> C["Checker<br/>独立验收"]
     C --> L
-    L -. 按需调用 .-> A["Tech / Design 顾问"]
+    L -. 按需调用 .-> A["顾问角色<br/>Tech / Design"]
 ```
 
 所有任务交接均经 `.agent/` 文件与 `Lead` 中转；子角色互不私联，遇到门禁或模型故障绝不静默绕过或自动切换备选模型。

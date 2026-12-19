@@ -11,13 +11,13 @@ A model-agnostic **star-topology multi-agent development specification** and **z
 
 ```mermaid
 flowchart TD
-    H["Human (Sign-off & Red Lines)"] <--> L["Lead (Orchestrator)"]
-    L --> S["Scout (Read-Only Explore)"]
-    L --> B["Builder (Bounded Slices)"]
-    B --> V["verify:fast / pack_diff"]
-    V --> C["Checker (Cross-Model Review)"]
+    H["Human<br/>Sign-off &amp; Gates"] <--> L["Lead<br/>Orchestrator"]
+    L --> S["Scout<br/>Read-Only"]
+    L --> B["Builder<br/>Bounded Slice"]
+    B --> V["verify:fast<br/>pack_diff"]
+    V --> C["Checker<br/>Cross-Model"]
     C --> L
-    L -. on-demand .-> A["Tech / Design Advisors"]
+    L -. on-demand .-> A["Advisors<br/>Tech &amp; Design"]
 ```
 
 All handoffs pass through `.agent/` files and `Lead`; workers never cross-talk, silently bypass gates, or auto-switch models on failure.
