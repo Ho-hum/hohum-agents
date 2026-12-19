@@ -2,99 +2,147 @@
 
 [English](./README.md) | **简体中文**
 
-面向中大型、需长期维护软件项目的**星形多 Agent 协同开发规范**与**硬化 CLI 调度 Skill 套件**。
+面向中大型、需长期维护软件项目的 **星形多 Agent 协同开发规范** 与 **零第三方依赖 Python CLI 调度套件**，完全解耦具体大模型与宿主生态。
 
-核心目标：在 **设计质量、开发质量、Token 消耗、长期可维护性** 四者之间建立可持续的平衡，且规范本身与具体大模型、特定工具生态完全解耦。
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](./skills/hohum-agents/scripts/delegate.py)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
----
+[快速开始](#快速开始) · [工作流机制](#工作流机制) · [角色体系](#角色体系) · [核心护栏](#核心护栏) · [配套文档](#配套文档)
 
-## 核心特性
-
-- **4 常驻 + 2 顾问精简角色体系**：`Lead`（主控）、`Scout`（侦察）、`Builder`（施工）、`Checker`（验收）+ 按需 `Tech Advisor`（技术顾问）与 `Design Advisor`（设计顾问）。
-- **S / M / L 三级 Effort-Scaling 路由**：简单改动零子 Agent 开销，复杂任务强制过设计闸门与 `Builder check`。
-- **人类在环（On-the-loop）清晰边界**：动工前按依赖关系澄清（脱敏样例/交付物去向 + A/B/C 一次性 Spike 门禁）并守住 **6 类不可默认清单**；签字后、执行切片前确认各角色当前设置模型，首片 UI 初版截图确认后再盲评精修；执行中仅触发 **5 条红线** 或模型/沙盒故障时暂停（不设自动切换备选模型）；交付时全量公开 `Ruling:` 裁决清单。
-- **长期防腐化护栏**：区分临时 `.agent/` 与长期 `docs/`（含 `docs/glossary.md` 领域统一语言表），实施 diff 级阻断、整分支终审打包（`--whole-branch`）、护栏拒写 + `suppression` 计数棘轮、公开接口测试约定、触发式环境复盘，并按项目阶段延迟引入重型静态检查。
-- **硬化跨 CLI 桥接脚本（零第三方依赖）**：统一封装结构化 JSONL 解析、日志落盘 `.agent/logs/`、会话续接、只读工作区零改动校验与 `--smoke-test --probe-sandboxes` 目标沙盒实测探活。
-
----
-
-## 目录结构
-
-```text
-hohum-agents/
-├── README.md                            # 英文总览（默认入口）
-├── README.zh-CN.md                      # 简体中文总览
-├── docs/                                # 通用、模型无关的完整架构规范（中英双语）
-│   ├── en/                              # English specifications
-│   │   ├── architecture.md
-│   │   ├── human-in-the-loop.md
-│   │   ├── fault-recovery.md
-│   │   └── references.md
-│   └── zh-CN/                           # 简体中文规范四件套
-│       ├── architecture.md              # 多 Agent 协同开发架构规范（最终定稿）
-│       ├── human-in-the-loop.md         # 人类介入与主动询问规范
-│       ├── fault-recovery.md            # 额度耗尽与故障恢复推演手册
-│       └── references.md                # 逐章参考来源索引
-├── skills/hohum-agents/                 # 可移植的通用调度 Skill
-│   ├── SKILL.md                         # 主调度指令（渐进披露）
-│   ├── references/
-│   │   └── contracts-and-guardrails.md  # 角色契约、红线与恢复细则
-│   └── scripts/
-│       ├── delegate.py                  # 硬化 CLI 桥接脚本（Python 3.10+ 标准库）
-│       ├── pack_diff.py                 # 确定性 review diff 打包脚本
-│       ├── roles.example.json           # 角色-模型路由示例配置
-│       └── patches/                     # dsh 无头账号与模型补丁示例
-├── templates/codex-agents/              # Codex 自定义角色 TOML 模板
-└── tests/                               # 零外部模型依赖的脚本单元测试
+```mermaid
+flowchart TD
+    H["人类（关键签字与红线拍板）"] <--> L["Lead（主控编排）"]
+    L --> S["Scout（只读代码侦察）"]
+    L --> B["Builder（限定边界施工）"]
+    B --> V["verify:fast / pack_diff"]
+    V --> C["Checker（跨模型独立验收）"]
+    C --> L
+    L -. 按需调用 .-> A["Tech / Design 顾问"]
 ```
 
----
+所有任务交接均经 `.agent/` 文件与 `Lead` 中转；子角色互不私联，遇到门禁或模型故障绝不静默绕过或自动切换备选模型。
 
 ## 快速开始
 
 ### 1. 安装 Skill
-将 `skills/hohum-agents/` 复制（或软链接）到你所用 Agent 宿主的全局或项目技能目录，例如：
-- Antigravity：`~/.gemini/config/skills/hohum-agents/`
-- Claude Code：`~/.claude/skills/hohum-agents/`
-- 项目级：`<repo>/.agents/skills/hohum-agents/`
 
-### 2. 配置个人模型路由（不入库）
-复制示例路由表为本地覆盖文件（已被 `.gitignore` 忽略），按你的实际订阅/API 调整各角色模型与思考档：
+将 `skills/hohum-agents/` 复制（或软链接 / Windows Junction 挂载）到所用 Agent 宿主的技能目录：
+
+- **Antigravity**：`~/.gemini/config/skills/hohum-agents/`
+- **Claude Code**：`~/.claude/skills/hohum-agents/`
+- **项目级共享**：`<repo>/.agents/skills/hohum-agents/`
+
+### 2. 配置本地模型路由并运行探活测试
+
+将示例路由表复制为本地覆盖文件（已加入 `.gitignore`），随后探活本机 CLI 与目标沙盒：
 
 ```bash
 cp skills/hohum-agents/scripts/roles.example.json skills/hohum-agents/scripts/roles.local.json
+python skills/hohum-agents/scripts/delegate.py --smoke-test --probe-sandboxes
 ```
 
-若本机 CLI 不在全局 `PATH` 中，通过环境变量指定路径（例如 `DSH_BIN`、`CODEX_BIN`），并在工作区根目录运行探活冒烟测试：
+> [!TIP]
+> 若本机 CLI 不在全局 `PATH` 中，运行前通过环境变量 `DSH_BIN` 或 `CODEX_BIN` 指定可执行文件路径。
 
-```bash
-python skills/hohum-agents/scripts/delegate.py --smoke-test
-```
-
-### 3. 让脚本跟进任务进度和交付
-
-M/L 任务可在目标仓库的 `.agent/workflow.json` 声明文件归属、前置任务、关联调用方和验收条件。参见[中文操作指南](skills/hohum-agents/references/workflow.zh-CN.md)。原有独立调用仍可用。
-
-- `workflow.py status` 根据 Git、已完成的审查和任务描述重建进度，给出下一步。接管会话时只读当前任务的 `context`。
-- `delegate.py --task <ID>` 派发前检查已有改动，结束后检查新增提交、暂存区和未提交改动。脚本不会自动撤销文件。
-- `workflow.py verify` 运行明确指定的检查并生成审查包。`gate` 单独判定能否交付，退出码 0 才表示通过。L 级还需全分支终审。
-- 升级时同步复制整个 Skill 目录。自定义角色也要使用单独一行的 `Verdict: PASS` 或 `Verdict: FAIL`，Builder 使用 `STATUS: DONE` 等四态回执。
-
-### 4. 运行本仓库单元测试（无需外部模型）
+### 3. 运行本仓库单元测试（无需外部模型）
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
----
+### 示例提示词
 
-## 配套文档导航
+> 先阅读 `hohum-agents/SKILL.md`。按 S/M/L 评估本次需求级别，先只读排查仓库再提出阻断性澄清问题；动工前先输出 `.agent/design.md` 与切片计划。
 
-- [架构规范正文](./docs/zh-CN/architecture.md)（[English](./docs/en/architecture.md)）
-- [人类介入与主动询问规范](./docs/zh-CN/human-in-the-loop.md)（[English](./docs/en/human-in-the-loop.md)）
-- [额度耗尽与故障恢复推演手册](./docs/zh-CN/fault-recovery.md)（[English](./docs/en/fault-recovery.md)）
-- [逐章参考来源索引](./docs/zh-CN/references.md)（[English](./docs/en/references.md)）
+## 工作流机制
 
-## License
+`Lead` 严格按改动风险匹配调度成本，避免小改动过度编排：
+
+| 级别 | 适用场景 | 执行路径 |
+| :--- | :--- | :--- |
+| **S（小型）** | 1–2 个已知文件、小改、不影响公开契约或数据结构 | Lead 直接编辑 -> `verify:fast` -> 交付（零子代理） |
+| **M（中型）** | 3–10 个文件、非平凡逻辑/界面、需局部探索 | 按需 Scout/Design 顾问 -> 精简任务单 -> Builder -> `verify:fast` -> 独立 Checker -> 修复复测 |
+| **L（大型）** | 跨模块、0->1 新功能、改动 Schema/公开接口或高不确定性 | 澄清 -> `design.md` + 无上下文 Builder check + 人工签字 -> 切片 `plan.md` -> 确认模型 -> 逐片闭环 -> `verify:full` + 整分支终审 |
+
+## 角色体系
+
+| 角色 | 权限 | 核心职责 |
+| :--- | :--- | :--- |
+| **Lead** | 读写 | 拆解切片、敲定接口、派发任务单、处理熔断裁决并公开所有 `Ruling:` 记录 |
+| **Scout** | 只读 | 侦察大型代码库，输出带行号的关键路径与调用依赖摘要 |
+| **Builder**（`builder-mech`、`builder-escalation`） | 限定范围写 | 按任务归属实现代码并补公开接口测试；第 3 轮升级以全新视角介入 |
+| **Checker** | 只读 | 跨模型独立审查，严格返回单独一行的 `Verdict: PASS` 或 `Verdict: FAIL` |
+| **Tech / Design 顾问** | 只读 | 按需介入架构根因诊断，或负责界面层级规范与双端截图盲评 |
+
+## 核心护栏
+
+- **清晰的人类在环边界**：守住 6 类不可默认事项，Slice 1 前确认各角色当前模型、首片 UI 确认初版截图后再盲评；触发 5 条红线或模型/沙盒故障时立即暂停，永不自动降级切模型。
+- **3 轮修复熔断**：1–2 轮由原实现方续接修复，第 3 轮派发 `builder-escalation`，超限即触发熔断由 `Lead`（结构性问题会同 `Tech Advisor`）裁定并记入 `Ruling:`。
+- **长期防腐化分层**：临时交接物留在 git-ignored 的 `.agent/`，长期架构真源沉淀在 `AGENTS.md`、`docs/ARCHITECTURE.md` 与 `docs/glossary.md`。
+- **零依赖硬化脚本**：Python 3.10+ 标准库实现 JSONL 解析与 `.agent/logs/` 日志卸载、只读工作区零改动核验，并将审查与交付门禁绑定固定提交 SHA。
+
+<details>
+<summary><strong>Tracked M/L 进度跟踪与交付门禁（`.agent/workflow.json`）</strong></summary>
+
+对于 Git 工作树中的 M/L 委派任务，可在 `.agent/workflow.json` 声明文件归属、前置依赖、关联调用方和验收条件。完整操作手册：[中文指南](./skills/hohum-agents/references/workflow.zh-CN.md) | [English](./skills/hohum-agents/references/workflow.md)。
+
+```text
+python skills/hohum-agents/scripts/workflow.py status
+python skills/hohum-agents/scripts/workflow.py context <TASK_ID>
+python skills/hohum-agents/scripts/delegate.py --role builder --task <TASK_ID> --prompt-file .agent/tasks/<TASK_ID>-brief.md
+python skills/hohum-agents/scripts/workflow.py verify <TASK_ID> -- <approved check argv>
+python skills/hohum-agents/scripts/delegate.py --role checker --task <TASK_ID>
+python skills/hohum-agents/scripts/workflow.py gate
+python skills/hohum-agents/scripts/workflow.py closeout
+```
+
+- `delegate.py --task <ID>` 派发前检查已有脏改动，结束后审计提交、暂存与未跟踪文件，绝不自动回滚用户文件。
+- `workflow.py gate` 仅在候选 SHA、验收证据、各任务审查及 L 级整分支终审全部通过时才返回退出码 `0`。
+- 自定义本地角色提示词需遵守协议：Checker 输出单独一行的 `Verdict: PASS` / `Verdict: FAIL`，Builder 输出 `STATUS: DONE` / `DONE_WITH_CONCERNS` / `NEEDS_CONTEXT` / `BLOCKED`。
+
+</details>
+
+<details>
+<summary><strong>目录结构</strong></summary>
+
+```text
+hohum-agents/
+├── README.md                                 # 英文总览（默认入口）
+├── README.zh-CN.md                           # 简体中文总览
+├── AGENTS.md                                 # 本仓库协作契约
+├── docs/                                     # 通用、模型无关的完整架构规范（中英双语）
+│   ├── en/                                   # English specifications
+│   └── zh-CN/                                # 简体中文规范四件套
+├── skills/hohum-agents/                      # 可移植的多 Agent 调度 Skill
+│   ├── SKILL.md                              # 主调度指令（渐进披露）
+│   ├── references/
+│   │   ├── contracts-and-guardrails.md       # 角色契约、红线与恢复细则
+│   │   ├── workflow.md                       # 本地 Tracked 工作流指南（英文）
+│   │   └── workflow.zh-CN.md                 # 本地 Tracked 工作流指南（简体中文）
+│   └── scripts/
+│       ├── delegate.py                       # 硬化 CLI 桥接脚本（Python 3.10+ 标准库）
+│       ├── pack_diff.py                      # 确定性固定 SHA review diff 打包脚本
+│       ├── workflow.py                       # Tracked M/L 进度、验收、交付门禁与收尾 CLI
+│       ├── flow_plan.py                      # 工作流计划校验与文件归属依赖图
+│       ├── roles.example.json                # 角色-模型路由示例配置
+│       └── patches/                          # dsh 无头账号与模型补丁示例
+├── templates/codex-agents/                   # Codex 自定义角色 TOML 模板
+└── tests/                                    # 零外部模型依赖的脚本与工作流单元测试
+```
+
+</details>
+
+## 配套文档
+
+| 文档 | 简体中文 | English |
+| :--- | :--- | :--- |
+| **Skill 主调度 SOP** | — | [SKILL.md](./skills/hohum-agents/SKILL.md) |
+| **本地 Tracked 工作流指南** | [workflow.zh-CN.md](./skills/hohum-agents/references/workflow.zh-CN.md) | [workflow.md](./skills/hohum-agents/references/workflow.md) |
+| **多 Agent 架构规范正文** | [architecture.md](./docs/zh-CN/architecture.md) | [architecture.md](./docs/en/architecture.md) |
+| **人类介入与主动询问规范** | [human-in-the-loop.md](./docs/zh-CN/human-in-the-loop.md) | [human-in-the-loop.md](./docs/en/human-in-the-loop.md) |
+| **额度耗尽与故障恢复手册** | [fault-recovery.md](./docs/zh-CN/fault-recovery.md) | [fault-recovery.md](./docs/en/fault-recovery.md) |
+| **逐章参考来源索引** | [references.md](./docs/zh-CN/references.md) | [references.md](./docs/en/references.md) |
+
+## 许可协议
 
 [MIT](./LICENSE)
